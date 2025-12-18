@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Secret Santa</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  text-align: center;
+  padding: 20px;
+  background: url("https://images.unsplash.com/photo-1543589077-47d81606c1bf")
+    no-repeat center center fixed;
+  background-size: cover;
+  color: white;
+}
+
+h1 {
+  background: rgba(0,0,0,0.6);
+  display: inline-block;
+  padding: 10px 20px;
+  border-radius: 12px;
+}
+
+input {
+  padding: 12px;
+  font-size: 16px;
+  width: 80%;
+  max-width: 300px;
+  border-radius: 8px;
+  border: none;
+}
+
+button {
+  padding: 14px 28px;
+  font-size: 16px;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  background: #ff5252;
+  color: white;
+}
+
+button:disabled {
+  background: gray;
+  cursor: not-allowed;
+}
+
+canvas {
+  display: block;
+  margin: 20px auto;
+}
+
+#result {
+  font-size: 22px;
+  margin-top: 15px;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎁 Secret Santa 🎁</h1>
+<br><br>
+
+<input id="nameInput" placeholder="Enter your full name" />
+<br><br>
+
+<button id="spinBtn">Spin 🎡</button>
+
+<canvas id="wheel" width="300" height="300"></canvas>
+
+<div id="result"></div>
+
+<script>
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbz6rd1adhOk2CsqoCtLVB9NWESpd6j41ygydxfu0xFZ8ESP0UfJChMNraKz4VzAZgai/exec";
+
+// Wheel names (visual only)
+const wheelNames = [
+  "Rakesh Kumar","Rita Singh","Ibrar Hussain","Dr Suresh Singh",
+  "Janak Tiwari","Chinmaya Pradhan","Ankit Yadav",
+  "Adarsh Prakash Pandey","Basit Bashir","Dinesh Kumar",
+  "Dilip Nehara","Tarun Bharti","Nitish Kumar","Manish Kumar",
+  "Ritik Srivastava","Rishi Kumar","Sarthak Singh",
+  "Mrityunjay Gupta","Anurag Mishra","Deepak Meena",
+  "Shubhanjali Srivastava"
+];
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+let angle = 0;
+let spinning = false;
+
+// Persistent device ID
+let deviceId = localStorage.getItem("deviceId");
+if (!deviceId) {
+  deviceId = crypto.randomUUID();
+  localStorage.setItem("deviceId", deviceId);
+}
+
+// Draw wheel
+function drawWheel() {
+  ctx.clearRect(0,0,300,300);
+  const slice = (2 * Math.PI) / wheelNames.length;
+
+  wheelNames.forEach((name,i)=>{
+    const start = angle + i * slice;
+    const end = start + slice;
+
+    ctx.beginPath();
+    ctx.moveTo(150,150);
+    ctx.arc(150,150,140,start,end);
+    ctx.fillStyle = i % 2 ? "#ffd54f" : "#ff8a65";
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(150,150);
+    ctx.rotate(start + slice/2);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#000";
+    ctx.font = "14px Arial";
+    ctx.fillText(name,130,5);
+    ctx.restore();
+  });
+}
+
+drawWheel();
+
+document.getElementById("spinBtn").onclick = () => {
+  const userName = document.getElementById("nameInput").value.trim();
+  if (!userName) {
+    alert("Please enter your name");
+    return;
+  }
+  if (spinning) return;
+
+  spinning = true;
+  document.getElementById("spinBtn").disabled = true;
+
+  let speed = 0.4;
+  const spin = setInterval(()=>{
+    angle += speed;
+    speed *= 0.97;
+    drawWheel();
+
+    if (speed < 0.01) {
+      clearInterval(spin);
+
+      fetch(WEB_APP_URL,{
+        method:"POST",
+        body: JSON.stringify({
+          name: userName,
+          deviceId: deviceId
+        })
+      })
+      .then(r => r.json())
+      .then(data => {
+        if (data.status === "OK") {
+          document.getElementById("result").innerText =
+            "🎁 Your Secret Santa is: " + data.santa;
+        } else if (data.status === "DENIED") {
+          document.getElementById("result").innerText =
+            "❌ You have already spun the wheel.";
+        } else if (data.status === "EMPTY") {
+          document.getElementById("result").innerText =
+            "⚠️ No Secret Santa names left.";
+        } else {
+          document.getElementById("result").innerText =
+            "⚠️ Server error.";
+        }
+      })
+      .catch(() => {
+        document.getElementById("result").innerText =
+          "🚫 Network error.";
+      });
+    }
+  },30);
+};
+</script>
+
+</body>
+</html>
